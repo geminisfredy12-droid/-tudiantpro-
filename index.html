@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b6b3a">
+<title>ÉtudiantPro – Ton espace de révision gratuit</title>
+<style>
+:root{--bg:#f6faf7;--card:#fff;--tx:#1d2a22;--mu:#5d6d63;--g:#1b6b3a;--gl:#e8f3ec;--y:#e0a800;--bd:#d5e3da}
+@media (prefers-color-scheme:dark){:root{--bg:#111a14;--card:#1a2620;--tx:#e8f0ea;--mu:#9bb0a2;--g:#4cc27a;--gl:#22352a;--bd:#2f4637}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:72px}
+header{background:#1b6b3a;color:#fff;padding:12px 16px;border-bottom:4px solid var(--y);display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}header small{display:block;opacity:.9}header button{background:#ffffff33;padding:6px 10px}
+main{max-width:720px;margin:0 auto;padding:14px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:17px;color:var(--g)}
+input,select,textarea,button{font:inherit;color:var(--tx)}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);margin:4px 0 8px}textarea{min-height:110px}
+button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+button.s{background:var(--gl);color:var(--g)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:10px 2px;font-size:11px}nav button.on{color:var(--g);box-shadow:inset 0 3px var(--y)}
+.q{margin:10px 0;padding:10px;border:1px solid var(--bd);border-radius:10px}
+.ok{color:#1b8a4a;font-weight:600}.ko{color:#c0392b;font-weight:600}.mu{color:var(--mu);font-size:13px}pre{white-space:pre-wrap;font:inherit;margin:0}
+</style></head><body>
+<header><div><b>ÉtudiantPro</b><small>Ton espace de révision, 100 % gratuit</small></div><span id="hb"></span></header>
+<main id="app"></main><nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s),DAY=864e5,enc=new TextEncoder();
+let warn=false;
+const load=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){warn=true}};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+async function hp(pw,salt){if(!(window.crypto&&crypto.subtle))throw new Error("Ouvre le site en HTTPS pour pouvoir te connecter.");
+  const k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:150000,hash:"SHA-256"},k,256))}
+const norm=s=>String(s||"").trim().toLowerCase().replace(/\s+/g,"");
+let users=load("ep_users")||{},me=load("ep_me"),S=null,tab="cours",cur=0;
+if(me&&users[me])S=load("ep_d_"+me)||{courses:[]};else me=null;
+const save=()=>put("ep_d_"+me,S);
+function h(t,a,...k){const e=document.createElement(t);for(const x in a||{})x.startsWith("on")?e[x]=a[x]:e.setAttribute(x,a[x]);k.flat().forEach(c=>e.append(c instanceof Node?c:String(c??"")));return e}
+function draw(){
+  const a=$("#app"),n=$("#nav"),hb=$("#hb");a.replaceChildren();n.replaceChildren();hb.replaceChildren();
+  if(!me)return vAuth(a);
+  hb.append(h("button",{onclick:()=>{me=null;S=null;try{localStorage.removeItem("ep_me")}catch(e){}draw()}},"Sortir"));
+  const T=[["cours","📚","Cours"],["cartes","🗂️","Cartes"],["plan","📅","Révision"]];
+  n.append(...T.map(([k,i,l])=>h("button",{class:tab==k?"on":"",onclick:()=>{tab=k;draw()}},i+" "+l)));
+  a.append(h("div",{class:"c"},"Bonjour ",h("b",{},users[me].name)," 👋"));
+  if(warn)a.append(h("div",{class:"c ko"},"Ton navigateur bloque l’enregistrement : tes données seront perdues à la fermeture."));
+  ({cours:vCours,cartes:vCartes,plan:vPlan})[tab](a)
+}
+function vAuth(a){
+  let reg=false;const nm=h("input",{placeholder:"Ton nom"}),id=h("input",{placeholder:"Numéro de téléphone ou pseudo",autocapitalize:"none"}),pw=h("input",{placeholder:"Mot de passe (6 caractères min.)",type:"password"}),er=h("div",{class:"ko"}),box=h("div",{class:"c"});
+  const go=async b=>{er.textContent="";const k=norm(id.value);b.disabled=true;
+    try{
+      if(reg){if(!nm.value.trim()||k.length<3||pw.value.length<6)throw new Error("Nom, identifiant (3 caractères min.) et mot de passe (6 caractères min.) requis.");
+        if(users[k])throw new Error("Cet identifiant existe déjà sur cet appareil.");
+        const salt=hex(crypto.getRandomValues(new Uint8Array(16)));users[k]={name:nm.value.trim(),salt,h:await hp(pw.value,salt)};put("ep_users",users);put("ep_d_"+k,{courses:[]})}
+      else{const u=users[k];if(!u||await hp(pw.value,u.salt)!==u.h)throw new Error("Identifiant ou mot de passe incorrect.")}
+      me=k;S=load("ep_d_"+k)||{courses:[]};put("ep_me",k);draw()
+    }catch(e){er.textContent=e.message;b.disabled=false}};
+  const view=()=>{const b=h("button",{onclick:e=>go(e.target)},reg?"Créer mon compte":"Me connecter");
+    box.replaceChildren(h("h2",{},reg?"Créer mon compte gratuit":"Connexion"),reg?nm:"",id,pw,er,b," ",h("button",{class:"s",onclick:()=>{reg=!reg;view()}},reg?"J’ai déjà un compte":"Je n’ai pas de compte"),
+      h("p",{class:"mu"},"Ton compte et tes cours sont enregistrés sur cet appareil. Si tu oublies ton mot de passe, il ne peut pas être récupéré."))};
+  view();a.append(box)
+}
+function pick(a){
+  if(!S.courses.length){a.append(h("div",{class:"c"},"Ajoute d’abord un cours dans l’onglet « Cours »."));return false}
+  if(cur>=S.courses.length)cur=0;
+  a.append(h("div",{class:"c"},"Cours : ",h("select",{onchange:e=>{cur=+e.target.value;draw()}},S.courses.map((c,i)=>h("option",{value:i,...(i==cur?{selected:""}:{})},c.t)))));return true
+}
+function vCours(a){
+  const t=h("input",{placeholder:"Titre du cours (ex : Les suites numériques)"}),x=h("textarea",{placeholder:"Colle ton cours ici, ou importe un fichier texte (.txt, .md)…"}),
+  l=h("select",{},["Collège (BEPC)","Lycée (Probatoire)","Terminale (BAC)","Université / BTS","Autre"].map(v=>h("option",{},v))),
+  f=h("input",{type:"file",accept:".txt,.md,.csv,text/plain",onchange:async e=>{const fl=e.target.files[0];if(fl){x.value=await fl.text();if(!t.value)t.value=fl.name.replace(/\.[^.]+$/,"")}}});
+  a.append(h("div",{class:"c"},h("h2",{},"Ajouter un cours"),t,l,f,x,h("button",{onclick:()=>{if(!x.value.trim())return;S.courses.unshift({t:t.value.trim()||"Cours sans titre",l:l.value,x:x.value,cards:[]});cur=0;save();draw()}},"Enregistrer le cours"),h("p",{class:"mu"},"PDF : copie-colle le texte pour l’instant.")));
+  S.courses.forEach((c,i)=>{const z=h("div");a.append(h("div",{class:"c"},h("b",{},c.t),h("div",{class:"mu"},c.l+" · "+c.x.length+" caractères · "+c.cards.length+" carte(s)"),
+    h("button",{class:"s",onclick:()=>{z.firstChild?z.replaceChildren():z.append(h("pre",{style:"margin-top:8px"},c.x))}},"Lire")," ",
+    h("button",{class:"s",onclick:()=>{if(confirm("Supprimer ce cours et ses cartes ?")){S.courses.splice(i,1);save();draw()}}},"Supprimer"),z))});
+  a.append(h("div",{class:"c"},h("h2",{},"Sauvegarde"),h("p",{class:"mu"},"Tes données sont sur cet appareil. Fais une sauvegarde de temps en temps."),
+    h("button",{class:"s",onclick:()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"})),k=h("a",{href:u,download:"etudiantpro-sauvegarde.json"});document.body.append(k);k.click();k.remove()}},"Télécharger ma sauvegarde")," ",
+    h("label",{class:"mu"},"Restaurer : ",h("input",{type:"file",accept:".json",onchange:async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j.courses)){S.courses=j.courses;save();draw()}}catch(x){alert("Fichier invalide.")}}}))))
+}
+function vCartes(a){
+  if(!pick(a))return;const c=S.courses[cur],q=h("input",{placeholder:"Question (ex : Définis une suite arithmétique)"}),r=h("input",{placeholder:"Réponse"});
+  a.append(h("div",{class:"c"},h("h2",{},"Cartes de révision"),h("p",{class:"mu"},"Écris tes questions et réponses sur ce cours, puis entraîne-toi."),q,r,
+    h("button",{onclick:()=>{if(!q.value.trim()||!r.value.trim())return;c.cards.push({q:q.value.trim(),a:r.value.trim()});save();draw()}},"Ajouter la carte")));
+  if(!c.cards.length)return;
+  const zone=h("div",{class:"c"});a.append(zone);let i=0,ok=0;const order=[...c.cards].sort(()=>Math.random()-.5);
+  const step=()=>{zone.replaceChildren();
+    if(i>=order.length){zone.append(h("h2",{},"Terminé !"),h("b",{},"Score : "+ok+" / "+order.length+" ("+Math.round(20*ok/order.length)+"/20)"),h("br"),h("button",{onclick:()=>{i=0;ok=0;order.sort(()=>Math.random()-.5);step()}},"Recommencer"));return}
+    const k=order[i],ans=h("div",{class:"ok",style:"margin:10px 0;min-height:22px"});
+    zone.append(h("h2",{},"Entraînement "+(i+1)+" / "+order.length),h("b",{},k.q),ans,h("button",{onclick:()=>{ans.textContent=k.a}},"Voir la réponse")," ",h("button",{class:"s",onclick:()=>{ok++;i++;step()}},"Je savais")," ",h("button",{class:"s",onclick:()=>{i++;step()}},"À revoir"))};
+  step();
+  a.append(h("div",{class:"c"},h("b",{},"Toutes les cartes ("+c.cards.length+")"),...c.cards.map((k,n)=>h("div",{class:"q"},k.q+" → "+k.a,h("br"),h("button",{class:"s",onclick:()=>{c.cards.splice(n,1);save();draw()}},"Supprimer")))))
+}
+function vPlan(a){
+  if(!S.courses.length){a.append(h("div",{class:"c"},"Ajoute d’abord un cours dans l’onglet « Cours »."));return}
+  const dt=h("input",{type:"date"}),hr=h("input",{type:"number",value:2,min:1,max:10}),r=h("div",{class:"c"});
+  const b=h("button",{onclick:()=>{const days=Math.ceil((new Date(dt.value)-new Date().setHours(0,0,0,0))/DAY);
+    if(!dt.value||days<1){r.textContent="Choisis une date d’examen à venir.";return}
+    const n=Math.min(days,120),rev=n>2?Math.min(2,Math.floor(n/3)):0,L=[];
+    for(let d=0;d<n;d++){const day=new Date(Date.now()+d*DAY).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+      L.push(day+" : "+hr.value+" h · "+(d<n-rev?"Étudier « "+S.courses[d%S.courses.length].t+" »":d==n-1?"Dernière relecture de tes cartes, puis repose-toi tôt":"Révision générale : refais les cartes de tous tes cours"))}
+    r.replaceChildren(h("pre",{},L.join("\n\n")),h("p",{class:"mu"},"Conseil : 50 minutes de travail, puis 10 minutes de pause."))}},"Créer mon programme");
+  a.append(h("div",{class:"c"},h("h2",{},"Programme de révision"),"Date de l’examen",dt,"Heures par jour",hr,b),r)
+}
+draw();
+</script></body></html>
